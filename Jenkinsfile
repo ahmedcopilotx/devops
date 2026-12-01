@@ -43,7 +43,6 @@ pipeline {
                         echo "$DOCKER_TOKEN" | docker login -u "$DOCKER_USER" --password-stdin
                         docker tag devops:latest "$DOCKER_IMAGE"
                         docker push "$DOCKER_IMAGE"
-                        docker logout
                     '''
                 }
             }
@@ -88,7 +87,7 @@ pipeline {
                         --name devops \
                         --network "$DOCKER_NETWORK" \
                         --restart unless-stopped \
-                        -p 8080:8080 \
+                        -p 8081:8080 \
                         -e SPRING_DATASOURCE_URL="jdbc:mysql://mysql:3306/$DB_NAME" \
                         -e SPRING_DATASOURCE_USERNAME="$DB_USER" \
                         -e SPRING_DATASOURCE_PASSWORD="$DB_PASSWORD" \
@@ -103,7 +102,7 @@ pipeline {
                     sleep 10
                     docker ps
                     docker logs --tail 50 devops
-                    curl --fail http://localhost:8080/
+                    curl --fail http://localhost:8081/
                 '''
             }
         }
