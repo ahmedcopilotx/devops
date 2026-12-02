@@ -13,7 +13,7 @@ pipeline {
 
     stages {
 
-        stage('Git') {
+        stage('Git Checkout') {
             steps {
                 echo 'Retrieving source code from GitHub'
                 checkout scm
@@ -22,7 +22,7 @@ pipeline {
 
         stage('Build & Test Maven') {
             steps {
-                sh 'mvn clean package'
+                sh 'mvn clean verify'
             }
         }
 
@@ -99,10 +99,22 @@ pipeline {
         stage('Verify Deployment') {
             steps {
                 sh '''
-                    sleep 10
-                    docker ps
-                    docker logs --tail 50 devops
-                    curl --fail http://localhost:8081/
+                    echo "Checking backend API..."
+
+                    for i in $(seq 1 30); do
+                        if curl --fail --silent http://localhost:8081/entreprise/all; then
+                            echo ""
+                            echo "Backend API is responding successfully."
+                            exit 0
+                        fi
+
+                        echo "Waiting for backend... ($i/30)"
+                        sleep 5
+                    done
+
+                    echo "Backend verification failed."
+                    docker logs --tail 100 devops
+                    exit 1
                 '''
             }
         }
