@@ -54,7 +54,28 @@ pipeline {
                     docker network inspect "$DOCKER_NETWORK" >/dev/null 2>&1 || \
                     docker network create "$DOCKER_NETWORK"
 
-                    if ! docker inspect "$MYSQL_CONTAINER" >/dev/null 2>&1; then
+                    if docker inspect "$MYSQL_CONTAINER" >/dev/null 2>&1; then
+                        if [ "$(docker inspect --format '{{.State.Running}}' "$MYSQL_CONTAINER")" != "true" ]; then
+                            MYSQL_DATA_VOLUME=$(docker inspect --format '{{range .Mounts}}{{if eq .Destination "/var/lib/mysql"}}{{.Name}}{{end}}{{end}}' "$MYSQL_CONTAINER")
+                            if [ -z "$MYSQL_DATA_VOLUME" ]; then
+                                echo "Stopped MySQL container has no persistent data volume; refusing to recreate it."
+                                docker logs --tail 100 "$MYSQL_CONTAINER"
+                                exit 1
+                            fi
+
+                            docker rm "$MYSQL_CONTAINER"
+                            docker run -d \
+                                --name "$MYSQL_CONTAINER" \
+                                --network "$DOCKER_NETWORK" \
+                                --restart unless-stopped \
+                                -e MYSQL_ROOT_PASSWORD=root123 \
+                                -e MYSQL_DATABASE="$DB_NAME" \
+                                -e MYSQL_USER="$DB_USER" \
+                                -e MYSQL_PASSWORD="$DB_PASSWORD" \
+                                -v "$MYSQL_DATA_VOLUME:/var/lib/mysql" \
+                                mysql:8.0
+                        fi
+                    else
                         docker run -d \
                             --name "$MYSQL_CONTAINER" \
                             --network "$DOCKER_NETWORK" \
@@ -67,11 +88,26 @@ pipeline {
                             mysql:8.0
                     fi
 
-                    until docker exec "$MYSQL_CONTAINER" \
-                        mysqladmin ping -h localhost --silent; do
+                    for attempt in $(seq 1 60); do
+                        if docker exec "$MYSQL_CONTAINER" \
+                            mysqladmin ping -h localhost --silent; then
+                            echo "MySQL is ready."
+                            exit 0
+                        fi
+
+                        if [ "$(docker inspect --format '{{.State.Running}}' "$MYSQL_CONTAINER")" != "true" ]; then
+                            echo "MySQL container stopped during startup. Recent logs:"
+                            docker logs --tail 100 "$MYSQL_CONTAINER"
+                            exit 1
+                        fi
+
                         echo "Waiting for MySQL..."
                         sleep 3
                     done
+
+                    echo "MySQL did not become ready within 180 seconds. Recent logs:"
+                    docker logs --tail 100 "$MYSQL_CONTAINER"
+                    exit 1
                 '''
             }
         }
