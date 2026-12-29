@@ -1,0 +1,15 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: frontend
+  namespace: devops
+spec:
+  type: NodePort
+  sessionAffinity: ClientIP
+  selector:
+    app: frontend
+  ports:
+    - name: http
+      port: 4200
+      targetPort: http
+      nodePort: 30080

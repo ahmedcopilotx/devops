@@ -7,7 +7,9 @@ import tn.esprit.backend.entity.Entreprise;
 import tn.esprit.backend.entity.Equipe;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class ApiDtoMapperTest {
 
@@ -24,6 +26,8 @@ class ApiDtoMapperTest {
 
         assertEquals(input, output);
         assertEquals(9L, entity.getEntreprise().getId());
+        assertNotNull(entity.getProjets());
+        assertTrue(entity.getProjets().isEmpty());
     }
 
     @Test

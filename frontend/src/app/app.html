@@ -1,0 +1,200 @@
+<div class="app-shell">
+  <aside class="sidebar">
+    <a class="brand" href="/" aria-label="DevOps Workspace home">
+      <span class="brand-mark">D</span>
+      <span>
+        <strong>DevOps Workspace</strong>
+        <small>Project management</small>
+      </span>
+    </a>
+
+    <div class="nav-label">WORKSPACE</div>
+    <nav aria-label="Project sections">
+      <button type="button" [class.active]="activeSection === 'entreprises'" (click)="selectSection('entreprises')">
+        <span class="nav-icon">C</span><span>Companies</span><span class="nav-count">{{ entreprises.length }}</span>
+      </button>
+      <button type="button" [class.active]="activeSection === 'equipes'" (click)="selectSection('equipes')">
+        <span class="nav-icon">T</span><span>Teams</span><span class="nav-count">{{ equipes.length }}</span>
+      </button>
+      <button type="button" [class.active]="activeSection === 'projets'" (click)="selectSection('projets')">
+        <span class="nav-icon">P</span><span>Projects</span><span class="nav-count">{{ projets.length }}</span>
+      </button>
+      <button type="button" [class.active]="activeSection === 'details'" (click)="selectSection('details')">
+        <span class="nav-icon">D</span><span>Project details</span><span class="nav-count">{{ details.length }}</span>
+      </button>
+    </nav>
+
+    <div class="sidebar-bottom">
+      <span class="connection-dot"></span>
+      <span><strong>API endpoint</strong><small>localhost:30081</small></span>
+    </div>
+  </aside>
+
+  <main class="main-area">
+    <header class="topbar">
+      <span>Workspace <span class="crumb">/</span> {{ pageTitle }}</span>
+      <button class="refresh-button" type="button" (click)="refreshAll()" [disabled]="loading">
+        <span aria-hidden="true">↻</span> Refresh data
+      </button>
+    </header>
+
+    <section class="content">
+      <div class="page-heading">
+        <div>
+          <div class="eyebrow">SPRING BOOT + MYSQL</div>
+          <h1>{{ pageTitle }}</h1>
+          <p>Manage your application data through the Spring Boot API.</p>
+        </div>
+        <div class="total-card">
+          <span>All records</span>
+          <strong>{{ entreprises.length + equipes.length + projets.length + details.length }}</strong>
+        </div>
+      </div>
+
+      <div class="notice" role="note">
+        <span class="notice-icon">i</span>
+        <span>Frontend requests go to <code>http://localhost:30081</code>. Start the Kubernetes port-forward or expose NodePort 30081.</span>
+      </div>
+
+      @if (errorMessage) {
+        <div class="message error-message" role="alert">{{ errorMessage }}</div>
+      }
+      @if (successMessage) {
+        <div class="message success-message" role="status">{{ successMessage }}</div>
+      }
+
+      <div class="workspace-grid">
+        <section class="form-card">
+          <div class="card-heading">
+            <div>
+              <div class="eyebrow">{{ isEditing(activeSection) ? 'UPDATE RECORD' : 'NEW RECORD' }}</div>
+              <h2>{{ isEditing(activeSection) ? 'Edit ' + pageTitle : 'Add ' + pageTitle }}</h2>
+            </div>
+            <span class="form-badge">{{ isEditing(activeSection) ? 'EDITING' : 'CREATE' }}</span>
+          </div>
+
+          @switch (activeSection) {
+            @case ('entreprises') {
+              <form #companyForm="ngForm" (ngSubmit)="saveEntreprise()">
+                <label for="company-name">Company name</label>
+                <input id="company-name" name="companyName" [(ngModel)]="entrepriseForm.nom" required placeholder="e.g. Northstar Labs">
+                <label for="company-address">Address</label>
+                <input id="company-address" name="companyAddress" [(ngModel)]="entrepriseForm.adresse" required placeholder="e.g. Tunis, Tunisia">
+                <div class="form-actions">
+                  <button class="primary-button" type="submit" [disabled]="companyForm.invalid || saving">{{ isEditing('entreprises') ? 'Save changes' : 'Add company' }}</button>
+                  @if (isEditing('entreprises')) { <button class="text-button" type="button" (click)="cancelEdit()">Cancel</button> }
+                </div>
+              </form>
+            }
+            @case ('equipes') {
+              <form #teamForm="ngForm" (ngSubmit)="saveEquipe()">
+                <label for="team-name">Team name</label>
+                <input id="team-name" name="teamName" [(ngModel)]="equipeForm.nom" required placeholder="e.g. Platform">
+                <label for="team-specialty">Specialty</label>
+                <input id="team-specialty" name="teamSpecialty" [(ngModel)]="equipeForm.specialite" required placeholder="e.g. Cloud engineering">
+                <label for="team-company">Company <span class="optional">(optional)</span></label>
+                <select id="team-company" name="teamCompany" [(ngModel)]="equipeForm.entrepriseId">
+                  <option [ngValue]="null">No company</option>
+                  @for (company of entreprises; track company.id) {
+                    <option [ngValue]="company.id">{{ company.nom }}</option>
+                  }
+                </select>
+                <div class="form-actions">
+                  <button class="primary-button" type="submit" [disabled]="teamForm.invalid || saving">{{ isEditing('equipes') ? 'Save changes' : 'Add team' }}</button>
+                  @if (isEditing('equipes')) { <button class="text-button" type="button" (click)="cancelEdit()">Cancel</button> }
+                </div>
+              </form>
+            }
+            @case ('projets') {
+              <form #projectForm="ngForm" (ngSubmit)="saveProjet()">
+                <label for="project-subject">Project subject</label>
+                <input id="project-subject" name="projectSubject" [(ngModel)]="projetForm.sujet" required placeholder="e.g. Customer portal">
+                <div class="form-actions">
+                  <button class="primary-button" type="submit" [disabled]="projectForm.invalid || saving">{{ isEditing('projets') ? 'Save changes' : 'Add project' }}</button>
+                  @if (isEditing('projets')) { <button class="text-button" type="button" (click)="cancelEdit()">Cancel</button> }
+                </div>
+              </form>
+            }
+            @case ('details') {
+              <form #detailsForm="ngForm" (ngSubmit)="saveDetail()">
+                <label for="detail-description">Description</label>
+                <input id="detail-description" name="detailDescription" [(ngModel)]="detailForm.description" required placeholder="What is being built?">
+                <label for="detail-technology">Technology</label>
+                <input id="detail-technology" name="detailTechnology" [(ngModel)]="detailForm.technologie" required placeholder="e.g. Spring Boot">
+                <div class="field-row">
+                  <div>
+                    <label for="detail-cost">Provisional cost</label>
+                    <input id="detail-cost" name="detailCost" type="number" min="0" step="0.01" [(ngModel)]="detailForm.coutProvisoire" placeholder="0.00">
+                  </div>
+                  <div>
+                    <label for="detail-date">Start date</label>
+                    <input id="detail-date" name="detailDate" type="date" [(ngModel)]="detailForm.dateDebut">
+                  </div>
+                </div>
+                <div class="form-actions">
+                  <button class="primary-button" type="submit" [disabled]="detailsForm.invalid || saving">{{ isEditing('details') ? 'Save changes' : 'Add detail' }}</button>
+                  @if (isEditing('details')) { <button class="text-button" type="button" (click)="cancelEdit()">Cancel</button> }
+                </div>
+              </form>
+            }
+          }
+        </section>
+
+        <section class="records-card">
+          <div class="card-heading records-heading">
+            <div>
+              <div class="eyebrow">DATABASE</div>
+              <h2>{{ pageTitle }} <span class="count-pill">{{ activeCount }}</span></h2>
+            </div>
+            <span class="live-label"><span class="connection-dot"></span> Live data</span>
+          </div>
+
+          @if (loading) {
+            <div class="empty-state"><span class="spinner"></span><strong>Loading records</strong><span>Connecting to the backend API…</span></div>
+          } @else {
+            @switch (activeSection) {
+              @case ('entreprises') {
+                @if (entreprises.length) {
+                  <div class="table-wrap"><table><thead><tr><th>Company</th><th>Address</th><th>Actions</th></tr></thead><tbody>
+                    @for (item of entreprises; track item.id) {
+                      <tr><td><strong>{{ item.nom }}</strong><small class="row-id">ID {{ item.id }}</small></td><td>{{ item.adresse }}</td><td class="actions"><button type="button" (click)="editEntreprise(item)">Edit</button><button class="danger-action" type="button" (click)="deleteRecord('entreprises', item.id)">Delete</button></td></tr>
+                    }
+                  </tbody></table></div>
+                } @else { <div class="empty-state"><span class="empty-icon">C</span><strong>No companies yet</strong><span>Add your first company using the form.</span></div> }
+              }
+              @case ('equipes') {
+                @if (equipes.length) {
+                  <div class="table-wrap"><table><thead><tr><th>Team</th><th>Specialty</th><th>Company</th><th>Actions</th></tr></thead><tbody>
+                    @for (item of equipes; track item.id) {
+                      <tr><td><strong>{{ item.nom }}</strong><small class="row-id">ID {{ item.id }}</small></td><td>{{ item.specialite }}</td><td>{{ item.entreprise?.nom || '—' }}</td><td class="actions"><button type="button" (click)="editEquipe(item)">Edit</button><button class="danger-action" type="button" (click)="deleteRecord('equipes', item.id)">Delete</button></td></tr>
+                    }
+                  </tbody></table></div>
+                } @else { <div class="empty-state"><span class="empty-icon">T</span><strong>No teams yet</strong><span>Add your first team using the form.</span></div> }
+              }
+              @case ('projets') {
+                @if (projets.length) {
+                  <div class="table-wrap"><table><thead><tr><th>Project</th><th>Actions</th></tr></thead><tbody>
+                    @for (item of projets; track item.id) {
+                      <tr><td><strong>{{ item.sujet }}</strong><small class="row-id">ID {{ item.id }}</small></td><td class="actions"><button type="button" (click)="editProjet(item)">Edit</button><button class="danger-action" type="button" (click)="deleteRecord('projets', item.id)">Delete</button></td></tr>
+                    }
+                  </tbody></table></div>
+                } @else { <div class="empty-state"><span class="empty-icon">P</span><strong>No projects yet</strong><span>Add your first project using the form.</span></div> }
+              }
+              @case ('details') {
+                @if (details.length) {
+                  <div class="table-wrap"><table><thead><tr><th>Description</th><th>Technology</th><th>Cost</th><th>Start date</th><th>Actions</th></tr></thead><tbody>
+                    @for (item of details; track item.id) {
+                      <tr><td><strong>{{ item.description }}</strong><small class="row-id">ID {{ item.id }}</small></td><td>{{ item.technologie }}</td><td>{{ item.coutProvisoire ?? '—' }}</td><td>{{ item.dateDebut || '—' }}</td><td class="actions"><button type="button" (click)="editDetail(item)">Edit</button><button class="danger-action" type="button" (click)="deleteRecord('details', item.id)">Delete</button></td></tr>
+                    }
+                  </tbody></table></div>
+                } @else { <div class="empty-state"><span class="empty-icon">D</span><strong>No project details yet</strong><span>Add your first detail using the form.</span></div> }
+              }
+            }
+          }
+        </section>
+      </div>
+
+      <footer>DevOps Workshop <span>•</span> Angular frontend connected to Spring Boot and MySQL</footer>
+    </section>
+  </main>
+</div>

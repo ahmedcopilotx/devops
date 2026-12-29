@@ -20,11 +20,14 @@ public final class ApiDtoMapper {
     }
 
     public static Entreprise toEntity(EntrepriseDto entreprise) {
-        return entreprise == null ? null : Entreprise.builder()
-                .id(entreprise.id())
-                .nom(entreprise.nom())
-                .adresse(entreprise.adresse())
-                .build();
+        if (entreprise == null) {
+            return null;
+        }
+        Entreprise entity = new Entreprise();
+        entity.setId(entreprise.id());
+        entity.setNom(entreprise.nom());
+        entity.setAdresse(entreprise.adresse());
+        return entity;
     }
 
     public static EquipeDto toDto(Equipe equipe) {
@@ -36,12 +39,15 @@ public final class ApiDtoMapper {
     }
 
     public static Equipe toEntity(EquipeDto equipe) {
-        return equipe == null ? null : Equipe.builder()
-                .id(equipe.id())
-                .nom(equipe.nom())
-                .specialite(equipe.specialite())
-                .entreprise(toEntity(equipe.entreprise()))
-                .build();
+        if (equipe == null) {
+            return null;
+        }
+        Equipe entity = new Equipe();
+        entity.setId(equipe.id());
+        entity.setNom(equipe.nom());
+        entity.setSpecialite(equipe.specialite());
+        entity.setEntreprise(toEntity(equipe.entreprise()));
+        return entity;
     }
 
     public static ProjetDto toDto(Projet projet) {
@@ -49,10 +55,13 @@ public final class ApiDtoMapper {
     }
 
     public static Projet toEntity(ProjetDto projet) {
-        return projet == null ? null : Projet.builder()
-                .id(projet.id())
-                .sujet(projet.sujet())
-                .build();
+        if (projet == null) {
+            return null;
+        }
+        Projet entity = new Projet();
+        entity.setId(projet.id());
+        entity.setSujet(projet.sujet());
+        return entity;
     }
 
     public static ProjetDetailleDto toDto(ProjetDetaille projetDetaille) {
@@ -65,12 +74,15 @@ public final class ApiDtoMapper {
     }
 
     public static ProjetDetaille toEntity(ProjetDetailleDto projetDetaille) {
-        return projetDetaille == null ? null : ProjetDetaille.builder()
-                .id(projetDetaille.id())
-                .description(projetDetaille.description())
-                .technologie(projetDetaille.technologie())
-                .coutProvisoire(projetDetaille.coutProvisoire())
-                .dateDebut(projetDetaille.dateDebut())
-                .build();
+        if (projetDetaille == null) {
+            return null;
+        }
+        ProjetDetaille entity = new ProjetDetaille();
+        entity.setId(projetDetaille.id());
+        entity.setDescription(projetDetaille.description());
+        entity.setTechnologie(projetDetaille.technologie());
+        entity.setCoutProvisoire(projetDetaille.coutProvisoire());
+        entity.setDateDebut(projetDetaille.dateDebut());
+        return entity;
     }
 }

@@ -31,3 +31,12 @@ build/
 
 ### VS Code ###
 .vscode/
+
+### Node / Angular ###
+frontend/node_modules/
+frontend/dist/
+frontend/.angular/
+
+### Local Kubernetes secrets ###
+k8s-app/mysql/secret.yaml
+k8s-app/mysql/.env
