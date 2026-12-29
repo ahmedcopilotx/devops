@@ -20,9 +20,37 @@ pipeline {
             }
         }
 
-        stage('Build & Test Maven') {
+        stage('Build Maven') {
             steps {
-                sh 'mvn clean verify'
+                sh 'mvn -B clean compile'
+            }
+        }
+
+        stage('Tests Maven') {
+            steps {
+                sh 'mvn -B test'
+            }
+        }
+
+        stage('SonarQube Analysis') {
+            steps {
+                withSonarQubeEnv('SonarQube') {
+                    sh 'mvn -B sonar:sonar'
+                }
+            }
+        }
+
+        stage('Quality Gate') {
+            steps {
+                timeout(time: 5, unit: 'MINUTES') {
+                    waitForQualityGate abortPipeline: true
+                }
+            }
+        }
+
+        stage('Package Maven') {
+            steps {
+                sh 'mvn -B package -DskipTests'
             }
         }
 

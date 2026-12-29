@@ -2,7 +2,8 @@ package tn.esprit.backend.controller;
 
 import lombok.AllArgsConstructor;
 import org.springframework.web.bind.annotation.*;
-import tn.esprit.backend.entity.Equipe;
+import tn.esprit.backend.dto.EquipeDto;
+import tn.esprit.backend.mapper.ApiDtoMapper;
 import tn.esprit.backend.service.IEquipeService;
 
 import java.util.List;
@@ -10,19 +11,18 @@ import java.util.List;
 @RestController
 @RequestMapping("/equipe")
 @AllArgsConstructor
-@CrossOrigin("*")
 public class EquipeController {
 
     IEquipeService equipeService;
 
     @PostMapping("/add")
-    public Equipe addEquipe(@RequestBody Equipe equipe) {
-        return equipeService.addEquipe(equipe);
+    public EquipeDto addEquipe(@RequestBody EquipeDto equipe) {
+        return ApiDtoMapper.toDto(equipeService.addEquipe(ApiDtoMapper.toEntity(equipe)));
     }
 
     @PutMapping("/update")
-    public Equipe updateEquipe(@RequestBody Equipe equipe) {
-        return equipeService.updateEquipe(equipe);
+    public EquipeDto updateEquipe(@RequestBody EquipeDto equipe) {
+        return ApiDtoMapper.toDto(equipeService.updateEquipe(ApiDtoMapper.toEntity(equipe)));
     }
 
     @DeleteMapping("/delete/{id}")
@@ -31,27 +31,27 @@ public class EquipeController {
     }
 
     @GetMapping("/get/{id}")
-    public Equipe getEquipeById(@PathVariable Long id) {
-        return equipeService.getEquipeById(id);
+    public EquipeDto getEquipeById(@PathVariable Long id) {
+        return ApiDtoMapper.toDto(equipeService.getEquipeById(id));
     }
 
     @GetMapping("/all")
-    public List<Equipe> getAllEquipes() {
-        return equipeService.getAllEquipes();
+    public List<EquipeDto> getAllEquipes() {
+        return equipeService.getAllEquipes().stream().map(ApiDtoMapper::toDto).toList();
     }
 
     @GetMapping("/by-entreprise/{entrepriseId}")
-    public List<Equipe> getEquipesByEntreprise(@PathVariable Long entrepriseId) {
-        return equipeService.getEquipesByEntreprise(entrepriseId);
+    public List<EquipeDto> getEquipesByEntreprise(@PathVariable Long entrepriseId) {
+        return equipeService.getEquipesByEntreprise(entrepriseId).stream().map(ApiDtoMapper::toDto).toList();
     }
 
     @PutMapping("/assign-entreprise/{equipeId}/{entrepriseId}")
-    public Equipe assignEquipeToEntreprise(@PathVariable Long equipeId, @PathVariable Long entrepriseId) {
-        return equipeService.assignEquipeToEntreprise(equipeId, entrepriseId);
+    public EquipeDto assignEquipeToEntreprise(@PathVariable Long equipeId, @PathVariable Long entrepriseId) {
+        return ApiDtoMapper.toDto(equipeService.assignEquipeToEntreprise(equipeId, entrepriseId));
     }
 
     @PutMapping("/assign-projet/{equipeId}/{projetId}")
-    public Equipe assignEquipeToProjet(@PathVariable Long equipeId, @PathVariable Long projetId) {
-        return equipeService.assignEquipeToProjet(equipeId, projetId);
+    public EquipeDto assignEquipeToProjet(@PathVariable Long equipeId, @PathVariable Long projetId) {
+        return ApiDtoMapper.toDto(equipeService.assignEquipeToProjet(equipeId, projetId));
     }
 }
