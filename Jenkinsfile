@@ -1,14 +1,15 @@
 pipeline {
     agent any
 
+    triggers {
+        pollSCM('H/5 * * * *')
+    }
+
     environment {
-        APP_NAME = 'devops'
-        MYSQL_CONTAINER = 'mysql'
-        DOCKER_NETWORK = 'spring-boot-net'
-        DB_NAME = 'devops_db'
-        DB_USER = 'devops'
-        DB_PASSWORD = 'devops123'
         DOCKER_IMAGE = 'medowars1/devops:latest'
+        KIND = '/usr/local/bin/kind'
+        KUBECTL = '/usr/local/bin/kubectl'
+        KUBECONFIG = '/var/lib/jenkins/.kube/config'
     }
 
     stages {
@@ -76,109 +77,30 @@ pipeline {
             }
         }
 
-        stage('Deploy MySQL') {
+        stage('Deploy to Kubernetes') {
             steps {
                 sh '''
-                    docker network inspect "$DOCKER_NETWORK" >/dev/null 2>&1 || \
-                    docker network create "$DOCKER_NETWORK"
+                    set -eu
 
-                    if docker inspect "$MYSQL_CONTAINER" >/dev/null 2>&1; then
-                        if [ "$(docker inspect --format '{{.State.Running}}' "$MYSQL_CONTAINER")" != "true" ]; then
-                            MYSQL_DATA_VOLUME=$(docker inspect --format '{{range .Mounts}}{{if eq .Destination "/var/lib/mysql"}}{{.Name}}{{end}}{{end}}' "$MYSQL_CONTAINER")
-                            if [ -z "$MYSQL_DATA_VOLUME" ]; then
-                                echo "Stopped MySQL container has no persistent data volume; refusing to recreate it."
-                                docker logs --tail 100 "$MYSQL_CONTAINER"
-                                exit 1
-                            fi
-
-                            docker rm "$MYSQL_CONTAINER"
-                            docker run -d \
-                                --name "$MYSQL_CONTAINER" \
-                                --network "$DOCKER_NETWORK" \
-                                --restart unless-stopped \
-                                -e MYSQL_ROOT_PASSWORD=root123 \
-                                -e MYSQL_DATABASE="$DB_NAME" \
-                                -e MYSQL_USER="$DB_USER" \
-                                -e MYSQL_PASSWORD="$DB_PASSWORD" \
-                                -v "$MYSQL_DATA_VOLUME:/var/lib/mysql" \
-                                mysql:8.0
-                        fi
-                    else
-                        docker run -d \
-                            --name "$MYSQL_CONTAINER" \
-                            --network "$DOCKER_NETWORK" \
-                            --restart unless-stopped \
-                            -e MYSQL_ROOT_PASSWORD=root123 \
-                            -e MYSQL_DATABASE="$DB_NAME" \
-                            -e MYSQL_USER="$DB_USER" \
-                            -e MYSQL_PASSWORD="$DB_PASSWORD" \
-                            -v mysql-data:/var/lib/mysql \
-                            mysql:8.0
+                    if [ "$("$KUBECTL" config current-context)" != "kind-devops" ]; then
+                        echo "Expected Kubernetes context kind-devops." >&2
+                        exit 1
                     fi
 
-                    for attempt in $(seq 1 60); do
-                        if docker exec "$MYSQL_CONTAINER" \
-                            mysqladmin ping -h localhost --silent; then
-                            echo "MySQL is ready."
-                            exit 0
-                        fi
+                    if ! "$KIND" get clusters | grep -Fxq devops; then
+                        echo "The kind cluster devops is not running." >&2
+                        exit 1
+                    fi
 
-                        if [ "$(docker inspect --format '{{.State.Running}}' "$MYSQL_CONTAINER")" != "true" ]; then
-                            echo "MySQL container stopped during startup. Recent logs:"
-                            docker logs --tail 100 "$MYSQL_CONTAINER"
-                            exit 1
-                        fi
+                    "$KIND" load docker-image "$DOCKER_IMAGE" --name devops
+                    "$KUBECTL" apply -f k8s-app/namespace.yaml
+                    "$KUBECTL" apply -k k8s-app/backend
+                    "$KUBECTL" rollout restart deployment/spring-backend -n devops
+                    "$KUBECTL" rollout status deployment/spring-backend -n devops --timeout=180s
 
-                        echo "Waiting for MySQL..."
-                        sleep 3
-                    done
-
-                    echo "MySQL did not become ready within 180 seconds. Recent logs:"
-                    docker logs --tail 100 "$MYSQL_CONTAINER"
-                    exit 1
-                '''
-            }
-        }
-
-        stage('Deploy Backend') {
-            steps {
-                sh '''
-                    docker rm -f devops || true
-
-                    docker pull "$DOCKER_IMAGE"
-
-                    docker run -d \
-                        --name devops \
-                        --network "$DOCKER_NETWORK" \
-                        --restart unless-stopped \
-                        -p 8081:8080 \
-                        -e SPRING_DATASOURCE_URL="jdbc:mysql://mysql:3306/$DB_NAME" \
-                        -e SPRING_DATASOURCE_USERNAME="$DB_USER" \
-                        -e SPRING_DATASOURCE_PASSWORD="$DB_PASSWORD" \
-                        "$DOCKER_IMAGE"
-                '''
-            }
-        }
-
-        stage('Verify Deployment') {
-            steps {
-                sh '''
-                    echo "Checking backend API..."
-
-                    for i in $(seq 1 30); do
-                        if curl --fail --silent http://localhost:8081/entreprise/all; then
-                            echo ""
-                            echo "Backend API is responding successfully."
-                            exit 0
-                        fi
-
-                        echo "Waiting for backend... ($i/30)"
-                        sleep 5
-                    done
-
-                    echo "Backend verification failed."
-                    docker logs --tail 100 devops
-                    exit 1
+                    curl --fail --silent --show-error --retry 30 --retry-delay 5 \
+                        --retry-connrefused --max-time 10 \
+                        http://localhost:30081/entreprise/all
                 '''
             }
         }

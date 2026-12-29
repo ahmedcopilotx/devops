@@ -7,7 +7,7 @@ This deployment follows the three-tier workshop layout and uses the API routes i
 From the repository root:
 
 ```sh
-docker build -t spring-backend:1.0 .
+docker build -t medowars1/devops:latest .
 docker build -t angular-frontend:1.0 ./frontend
 ```
 
@@ -15,7 +15,7 @@ This repo includes a kind cluster config that maps the workshop's browser ports 
 
 ```sh
 kind create cluster --name devops --config k8s-app/kind-config.yaml --wait 5m
-kind load docker-image spring-backend:1.0 angular-frontend:1.0 --name devops
+kind load docker-image medowars1/devops:latest angular-frontend:1.0 --name devops
 kubectl cluster-info --context kind-devops
 ```
 
@@ -31,7 +31,7 @@ cp mysql/secret.example mysql/secret.yaml
 kubectl apply -f namespace.yaml
 kubectl apply -f mysql/
 kubectl rollout status deployment/mysql -n devops
-kubectl apply -f backend/
+kubectl apply -k backend/
 kubectl rollout status deployment/spring-backend -n devops
 kubectl apply -f frontend/
 kubectl rollout status deployment/frontend -n devops
@@ -52,3 +52,9 @@ kubectl get pods -n devops -w
 The API endpoints are `/entreprise/all`, `/equipe/all`, `/projet/all`, and `/projet-detaille/all`. For Minikube/kind, port-forward the frontend and backend Services to local ports `30080` and `30081` before opening the page.
 
 The MySQL PV uses local `hostPath` storage for this workshop only. Namespace cleanup does not delete a PV with reclaim policy `Retain`; inspect it and its data before removing either.
+
+## Jenkins deployment
+
+The Jenkins pipeline polls the `main` branch every five minutes. After the build, tests, and SonarQube quality gate pass, it pushes the backend image, loads it into the local `devops` kind cluster, applies the backend resources with `kubectl apply -k backend/`, and waits for the Deployment and API to become ready. The cluster must already have the MySQL and frontend resources installed.
+
+On the Jenkins host, `kubectl` and `kind` must be available on `PATH`, and Jenkins must have a kubeconfig at `/var/lib/jenkins/.kube/config` for the `kind-devops` context.
